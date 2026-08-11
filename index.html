@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Control de Pesajes · Bioagrícola del Llano</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c2b22">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2b22;
+    --paper:#f6f3ea;
+    --paper-2:#efe9d8;
+    --moss:#4b6b4a;
+    --moss-dark:#354e35;
+    --amber:#c97a2b;
+    --slate:#6b7280;
+    --rust:#b4472b;
+    --line: rgba(28,43,34,0.14);
+    --radius: 14px;
+    font-size: 16px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 92px;
+    min-height: 100vh;
+  }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+
+  header.app{
+    position: sticky; top:0; z-index: 20;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 16px 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  header.app .brand{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  header.app h1{
+    font-size: 15px; margin:0; font-weight:800; letter-spacing:0.01em;
+    display:flex; flex-direction:column; line-height:1.2;
+  }
+  header.app h1 span.small{ font-size:11px; font-weight:500; color:#c8d3c6; text-transform:uppercase; letter-spacing:0.08em; }
+  .icon-btn{
+    background: rgba(246,243,234,0.1); border:1px solid rgba(246,243,234,0.18);
+    color: var(--paper); border-radius:10px; width:38px; height:38px;
+    display:flex; align-items:center; justify-content:center; font-size:17px;
+    cursor:pointer;
+  }
+  .icon-btn:active{ background: rgba(246,243,234,0.22); }
+
+  .datebar{
+    margin-top:12px; display:flex; gap:8px; align-items:center;
+  }
+  .datebar input[type=date]{
+    flex:1; background: rgba(246,243,234,0.08); border:1px solid rgba(246,243,234,0.2);
+    color: var(--paper); border-radius:10px; padding:9px 10px; font-family:'JetBrains Mono',monospace; font-size:14px;
+  }
+  .status-dot{ width:8px; height:8px; border-radius:50%; background:#7fbf7a; flex:none; }
+  .status-dot.off{ background:#e0a94a; }
+
+  main{ padding: 14px 14px 6px; max-width: 640px; margin: 0 auto; }
+
+  .scale{
+    background: var(--ink);
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    color: #cfe8c9;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+    margin-bottom: 14px;
+  }
+  .scale .label{ font-size:11px; text-transform:uppercase; letter-spacing:0.12em; color:#8fae8a; margin-bottom:6px; }
+  .scale .readout{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:700;
+    font-size: 42px;
+    color:#a8f0a0;
+    text-shadow: 0 0 14px rgba(168,240,160,0.35);
+    letter-spacing:0.01em;
+    display:flex; align-items:baseline; gap:6px;
+  }
+  .scale .readout .unit{ font-size:16px; color:#7fae78; }
+  .scale .sub{ margin-top:6px; font-size:12px; color:#8fae8a; }
+
+  section.card{
+    background:#fff; border:1px solid var(--line); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 14px;
+  }
+  section.card h2{
+    font-size:12px; text-transform:uppercase; letter-spacing:0.08em; color:var(--slate);
+    margin:0 0 10px;
+  }
+
+  .material-grid{
+    display:grid; grid-template-columns: repeat(3, 1fr); gap:8px;
+  }
+  .material-chip{
+    border:1.5px solid var(--line); background: var(--paper);
+    border-radius: 10px; padding: 10px 6px; text-align:center;
+    font-size: 12.5px; font-weight:600; color: var(--ink);
+    cursor:pointer; line-height:1.25; min-height:52px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .material-chip.active{
+    background: var(--moss); border-color: var(--moss); color:#fff;
+  }
+  .material-chip .badge{
+    display:block; font-size:10px; font-weight:500; opacity:0.75; margin-top:2px;
+  }
+
+  .field-row{ display:flex; gap:10px; margin-top:12px; }
+  .field{ flex:1; }
+  .field label{ display:block; font-size:11.5px; color:var(--slate); margin-bottom:5px; font-weight:600; }
+  .field input[type=number], .field input[type=text]{
+    width:100%; border:1.5px solid var(--line); border-radius:10px; padding:11px 10px;
+    font-family:'JetBrains Mono', monospace; font-size:17px; color:var(--ink); background:var(--paper);
+  }
+  .field input:focus{ outline:2px solid var(--moss); outline-offset:1px; }
+
+  .discount-row{ display:flex; gap:7px; margin-top:10px; flex-wrap:wrap; }
+  .disc-btn{
+    flex:1; min-width:56px; border:1.5px solid var(--line); background:#fff;
+    border-radius:10px; padding:9px 4px; font-size:13px; font-weight:700; color:var(--ink); cursor:pointer;
+  }
+  .disc-btn.active{ background: var(--amber); border-color:var(--amber); color:#fff; }
+  .disc-custom{ display:none; margin-top:8px; }
+  .disc-custom.show{ display:block; }
+
+  .add-btn{
+    width:100%; margin-top:14px; background: var(--moss); color:#fff; border:none;
+    border-radius:12px; padding:14px; font-size:15px; font-weight:700; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .add-btn:active{ background: var(--moss-dark); }
+  .add-btn:disabled{ background:#b9c3b8; cursor:not-allowed; }
+
+  table.totals{ width:100%; border-collapse:collapse; }
+  table.totals th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em;
+    color:var(--slate); padding:6px 4px; border-bottom:1px solid var(--line);
+  }
+  table.totals td{ padding:9px 4px; border-bottom:1px solid var(--line); font-size:13.5px; }
+  table.totals td.num{ font-family:'JetBrains Mono',monospace; text-align:right; font-weight:600; }
+  table.totals tr.grand td{ font-weight:800; border-bottom:none; padding-top:10px; }
+  .del-x{ color:var(--rust); font-size:12px; cursor:pointer; padding:2px 6px; }
+  .empty-hint{ color:var(--slate); font-size:13px; padding:8px 2px; }
+
+  .meta-fields{ display:flex; gap:10px; }
+
+  .actions-bar{
+    position:fixed; bottom:0; left:0; right:0; z-index:20;
+    background: rgba(246,243,234,0.97); backdrop-filter: blur(6px);
+    border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    display:flex; gap:8px; max-width:640px; margin:0 auto;
+  }
+  .actions-bar button{
+    flex:1; border:none; border-radius:11px; padding:12px 6px; font-weight:700; font-size:12.5px;
+    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; color:#fff;
+  }
+  .actions-bar button.pdf{ background: var(--ink); }
+  .actions-bar button.excel{ background: var(--moss); }
+  .actions-bar button.sync{ background: var(--amber); }
+  .actions-bar button .ic{ font-size:16px; }
+
+  .history-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 2px; border-bottom:1px solid var(--line); cursor:pointer;
+  }
+  .history-item:last-child{ border-bottom:none; }
+  .history-item .d{ font-weight:700; font-size:13.5px; }
+  .history-item .t{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--moss-dark); font-weight:700; }
+  .history-item .n{ font-size:11px; color:var(--slate); }
+
+  .modal-bg{
+    position:fixed; inset:0; background:rgba(28,43,34,0.5); z-index:50;
+    display:none; align-items:flex-end; justify-content:center;
+  }
+  .modal-bg.show{ display:flex; }
+  .modal{
+    background:#fff; width:100%; max-width:640px; border-radius:18px 18px 0 0;
+    max-height:88vh; overflow-y:auto; padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .modal h3{ margin:0 0 4px; font-size:16px; }
+  .modal .close{ float:right; font-size:20px; color:var(--slate); cursor:pointer; }
+
+  .receipt{
+    font-family:'JetBrains Mono', monospace; background:var(--paper); border:1.5px dashed var(--slate);
+    border-radius:10px; padding:16px; font-size:12.5px; line-height:1.6;
+  }
+  .receipt .rline{ display:flex; justify-content:space-between; border-bottom:1px dotted var(--line); padding:3px 0; }
+  .receipt .rtot{ display:flex; justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1.5px solid var(--ink); font-weight:700; font-size:14px; }
+
+  .toast{
+    position:fixed; bottom:100px; left:50%; transform:translateX(-50%);
+    background: var(--ink); color:#fff; padding:10px 16px; border-radius:10px; font-size:13px;
+    z-index:60; opacity:0; transition:opacity .25s, transform .25s; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(-6px); }
+
+  .settings-field{ margin-bottom:12px; }
+  .settings-field label{ display:block; font-size:12px; font-weight:600; color:var(--slate); margin-bottom:5px; }
+  .settings-field input{ width:100%; border:1.5px solid var(--line); border-radius:9px; padding:10px; font-size:13.5px; }
+  .settings-save{ width:100%; background:var(--moss); color:#fff; border:none; border-radius:10px; padding:12px; font-weight:700; margin-top:6px; }
+  .hint{ font-size:11.5px; color:var(--slate); margin-top:4px; line-height:1.5; }
+  .tab-row{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab-btn{ flex:1; min-width:80px; border:1.5px solid var(--line); background:#fff; border-radius:9px; padding:8px; font-size:12px; font-weight:700; cursor:pointer; color:var(--slate); }
+  .tab-btn.active{ background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  .rec-check{
+    display:flex; align-items:center; gap:10px; border:1.5px solid var(--line); border-radius:10px;
+    padding:10px 12px; margin-bottom:7px; cursor:pointer;
+  }
+  .rec-check input{ width:18px; height:18px; accent-color: var(--moss); flex:none; }
+  .rec-check .rname{ font-size:13.5px; font-weight:600; }
+  .rec-check .rced{ font-size:11px; color:var(--slate); font-family:'JetBrains Mono',monospace; }
+
+  .rec-row{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    border-bottom:1px solid var(--line); padding:9px 2px;
+  }
+  .rec-row:last-child{ border-bottom:none; }
+  .rec-row .ractions{ display:flex; gap:10px; flex:none; }
+  .rec-row .ractions span{ font-size:12px; cursor:pointer; color:var(--slate); }
+  .rec-row .ractions span.del{ color:var(--rust); }
+  .rec-add-form{ display:flex; gap:8px; margin-top:12px; }
+  .rec-add-form input{ flex:1; border:1.5px solid var(--line); border-radius:9px; padding:9px; font-size:13px; }
+  .rec-add-form button{ background:var(--moss); color:#fff; border:none; border-radius:9px; padding:0 14px; font-weight:700; }
+
+  .entry-row{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    border-bottom:1px solid var(--line); padding:9px 2px; font-size:13px;
+  }
+  .entry-row:last-child{ border-bottom:none; }
+  .entry-row .einfo{ font-family:'JetBrains Mono',monospace; }
+  .entry-row .eactions span{ font-size:12px; cursor:pointer; color:var(--slate); margin-left:10px; }
+  .entry-row .eactions span.del{ color:var(--rust); }
+  .entry-edit{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 2px; border-bottom:1px solid var(--line); }
+  .entry-edit input{ width:64px; border:1.5px solid var(--line); border-radius:8px; padding:6px; font-size:13px; font-family:'JetBrains Mono',monospace; }
+  .entry-edit button{ border:none; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:700; color:#fff; }
+  .entry-edit button.save{ background:var(--moss); }
+  .entry-edit button.cancel{ background:var(--slate); }
+
+  .logo-preview{ max-width:120px; max-height:60px; display:block; margin-top:8px; border-radius:6px; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <div class="brand">
+    <h1><span class="small">Bioagrícola del Llano · Tratamiento y Valorización</span>Control diario de pesajes</h1>
+    <div style="display:flex; gap:8px;">
+      <div class="icon-btn" id="btnHistory" title="Historial">🗂️</div>
+      <div class="icon-btn" id="btnSettings" title="Ajustes">⚙️</div>
+    </div>
+  </div>
+  <div class="datebar">
+    <span class="status-dot" id="statusDot"></span>
+    <input type="date" id="dateInput">
+  </div>
+</header>
+
+<main>
+
+  <div class="scale">
+    <div class="label">Total del día seleccionado</div>
+    <div class="readout"><span id="dayTotal">0.0</span><span class="unit">kg netos</span></div>
+    <div class="sub" id="daySub">0 materiales registrados · 0 pesadas</div>
+  </div>
+
+  <section class="card">
+    <h2>Registrar pesada</h2>
+    <div class="material-grid" id="materialGrid"></div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="weightInput">Peso registrado en báscula</label>
+        <input type="number" id="weightInput" inputmode="decimal" placeholder="0.0" step="0.1" min="0">
+      </div>
+    </div>
+
+    <label style="display:block; font-size:11.5px; color:var(--slate); margin-top:12px; font-weight:600;">¿Aplicar descuento por material sucio/húmedo?</label>
+    <div class="discount-row" id="discountRow">
+      <button type="button" class="disc-btn active" data-pct="0">0%</button>
+      <button type="button" class="disc-btn" data-pct="10">10%</button>
+      <button type="button" class="disc-btn" data-pct="20">20%</button>
+      <button type="button" class="disc-btn" data-pct="30">30%</button>
+      <button type="button" class="disc-btn" data-pct="custom">Otro %</button>
+    </div>
+    <div class="field disc-custom" id="customPctWrap">
+      <input type="number" id="customPct" placeholder="% personalizado" min="0" max="100" step="1">
+    </div>
+
+    <div id="netPreview" class="hint" style="margin-top:8px;"></div>
+
+    <button class="add-btn" id="btnAdd" disabled>➕ Agregar pesada</button>
+  </section>
+
+  <section class="card">
+    <h2>Acumulado del día por material</h2>
+    <table class="totals" id="totalsTable">
+      <thead><tr><th>Material</th><th style="text-align:right">Pesadas</th><th style="text-align:right">Neto</th><th></th></tr></thead>
+      <tbody id="totalsBody"></tbody>
+    </table>
+    <div class="hint" style="margin-top:4px;">Toca "detalle" para editar o borrar una pesada individual.</div>
+    <div class="empty-hint" id="emptyHint">Aún no hay pesadas registradas para esta fecha.</div>
+  </section>
+
+  <section class="card">
+    <h2>Datos del recibo</h2>
+    <div class="meta-fields">
+      <div class="field"><label>Supervisor</label><input type="text" id="metaOperator" placeholder="Nombre"></div>
+      <div class="field"><label>Cédula supervisor</label><input type="text" id="metaOperatorCedula" placeholder="N° de cédula" inputmode="numeric"></div>
+    </div>
+    <label style="display:block; font-size:11.5px; color:var(--slate); margin-top:14px; font-weight:600;">Recuperadores del día</label>
+    <div id="recuperadoresCheckList" style="margin-top:8px;"></div>
+    <div class="hint" id="recuperadoresEmptyHint" style="display:none;">Aún no has registrado recuperadores. Ve a ⚙️ Ajustes → Recuperadores para agregarlos.</div>
+  </section>
+
+</main>
+
+<div class="actions-bar">
+  <button class="pdf" id="btnPdf"><span class="ic">🧾</span>Recibo PDF</button>
+  <button class="excel" id="btnExcel"><span class="ic">📊</span>Exportar Excel</button>
+  <button class="sync" id="btnSync"><span class="ic">☁️</span>Enviar a Sheets</button>
+</div>
+
+<!-- Historial modal -->
+<div class="modal-bg" id="historyModalBg">
+  <div class="modal">
+    <span class="close" id="closeHistory">✕</span>
+    <h3>Historial por fecha</h3>
+    <div id="historyList" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<!-- Detalle de pesadas modal -->
+<div class="modal-bg" id="detailModalBg">
+  <div class="modal">
+    <span class="close" id="closeDetail">✕</span>
+    <h3 id="detailTitle">Detalle de pesadas</h3>
+    <div id="detailList" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-bg" id="settingsModalBg">
+  <div class="modal">
+    <span class="close" id="closeSettings">✕</span>
+    <h3>Ajustes y sincronización</h3>
+    <div class="tab-row" style="margin-top:14px;">
+      <button class="tab-btn active" data-tab="general">General</button>
+      <button class="tab-btn" data-tab="recuperadores">Recuperadores</button>
+      <button class="tab-btn" data-tab="marca">Marca</button>
+      <button class="tab-btn" data-tab="sync">Sincronización</button>
+    </div>
+
+    <div id="tabGeneral">
+      <div class="settings-field">
+        <label>Nombre de la empresa (recibo)</label>
+        <input type="text" id="setCompany" placeholder="Bioagrícola del Llano S.A. BIC">
+      </div>
+      <div class="settings-field">
+        <label>Firma responsable ECO</label>
+        <input type="text" id="setFirmaEco" placeholder="Ej: ECOCOLOMBIA">
+      </div>
+      <div class="settings-field">
+        <label>Firma responsable BIO</label>
+        <input type="text" id="setFirmaBio" placeholder="Ej: Camilo García">
+      </div>
+    </div>
+
+    <div id="tabRecuperadores" style="display:none;">
+      <div class="hint" style="margin-bottom:10px;">Esta es tu base de datos de recuperadores. Agrégalos una vez aquí y luego solo los eliges por fecha en la pantalla principal.</div>
+      <div id="recuperadoresAdminList"></div>
+      <div class="rec-add-form">
+        <input type="text" id="newRecName" placeholder="Nombre completo">
+        <input type="text" id="newRecCedula" placeholder="Cédula" inputmode="numeric" style="max-width:110px;">
+        <button type="button" id="btnAddRec">Agregar</button>
+      </div>
+    </div>
+
+    <div id="tabMarca" style="display:none;">
+      <div class="settings-field">
+        <label>Color principal del recibo</label>
+        <input type="color" id="setBrandColor" style="height:42px; padding:4px; cursor:pointer;">
+      </div>
+      <div class="settings-field">
+        <label>Logo de la empresa</label>
+        <input type="file" id="setLogoFile" accept="image/*">
+        <img id="logoPreview" class="logo-preview" style="display:none;">
+        <div class="hint">Sube el logo oficial de Bioagrícola (PNG o JPG, idealmente con fondo transparente). Aparecerá en la esquina superior del recibo en PDF.</div>
+      </div>
+    </div>
+
+    <div id="tabSync" style="display:none;">
+      <div class="settings-field">
+        <label>URL del Web App de Google Apps Script</label>
+        <input type="text" id="setWebhook" placeholder="https://script.google.com/macros/s/.../exec">
+        <div class="hint">Pega aquí la URL que te da Google al implementar el script de sincronización (ver archivo apps-script.gs incluido). Con esto, el botón "Enviar a Sheets" copia los totales del día a tu Google Sheet cuando tengas internet.</div>
+      </div>
+    </div>
+
+    <button class="settings-save" id="btnSaveSettings">Guardar ajustes</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- Materiales (según plantilla) ---------------- */
+const MATERIALS = [
+  {id:'plastico', name:'Plástico', unit:'kg'},
+  {id:'bolsa_color', name:'Bolsa Color', unit:'kg'},
+  {id:'bolsa_blanca', name:'Bolsa blanca', unit:'kg'},
+  {id:'soplado', name:'Soplado', unit:'kg'},
+  {id:'soplado_und', name:'Soplado', unit:'und'},
+  {id:'geomembrana', name:'Geomembrana', unit:'kg'},
+  {id:'carton', name:'Cartón', unit:'kg'},
+  {id:'archivo', name:'Archivo', unit:'kg'},
+  {id:'pet', name:'PET', unit:'kg'},
+  {id:'aluminio', name:'Aluminio', unit:'kg'},
+  {id:'pvc_bota', name:'PVC Bota', unit:'kg'},
+  {id:'pvc_tubo', name:'PVC Tubo', unit:'kg'},
+  {id:'pasta', name:'Pasta', unit:'kg'},
+  {id:'vidrio', name:'Vidrio', unit:'kg'},
+  {id:'chatarra', name:'Chatarra', unit:'kg'},
+  {id:'cdr', name:'CDR', unit:'kg'},
+  {id:'espuma', name:'Espuma', unit:'kg'},
+  {id:'cable', name:'Cable Encauchetado', unit:'kg'},
+];
+
+let state = {
+  selectedMaterial: MATERIALS[0].id,
+  selectedDate: todayStr(),
+  discountPct: 0,
+  entries: [],       // all entries loaded for selectedDate
+  recuperadores: [], // base de datos de recuperadores {id, name, cedula}
+  settings: { company:'Bioagrícola del Llano S.A. BIC', firmaEco:'', firmaBio:'', webhook:'', brandColor:'#2f6b3a', logo:'' }
+};
+
+function todayStr(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+
+/* ---------------- IndexedDB ---------------- */
+let db;
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open('pesajesDB', 2);
+    req.onupgradeneeded = (e)=>{
+      const _db = e.target.result;
+      if(!_db.objectStoreNames.contains('entries')){
+        const store = _db.createObjectStore('entries', {keyPath:'id'});
+        store.createIndex('by_date', 'date', {unique:false});
+      }
+      if(!_db.objectStoreNames.contains('meta')){
+        _db.createObjectStore('meta', {keyPath:'date'});
+      }
+      if(!_db.objectStoreNames.contains('settings')){
+        _db.createObjectStore('settings', {keyPath:'key'});
+      }
+      if(!_db.objectStoreNames.contains('recuperadores')){
+        _db.createObjectStore('recuperadores', {keyPath:'id'});
+      }
+    };
+    req.onsuccess = (e)=>{ db = e.target.result; resolve(db); };
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbAdd(storeName, obj){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).put(obj);
+    tx.oncomplete = ()=>resolve();
+    tx.onerror = (e)=>reject(e);
+  });
+}
+function dbDelete(storeName, key){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = ()=>resolve();
+    tx.onerror = (e)=>reject(e);
+  });
+}
+function dbGetByDate(date){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('entries','readonly');
+    const idx = tx.objectStore('entries').index('by_date');
+    const req = idx.getAll(IDBKeyRange.only(date));
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbGetAll(storeName){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbGet(storeName, key){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(storeName,'readonly');
+    const req = tx.objectStore(storeName).get(key);
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = (e)=>reject(e);
+  });
+}
+
+/* ---------------- Render ---------------- */
+function renderMaterialGrid(){
+  const grid = document.getElementById('materialGrid');
+  grid.innerHTML = '';
+  MATERIALS.forEach(m=>{
+    const chip = document.createElement('div');
+    chip.className = 'material-chip' + (m.id===state.selectedMaterial ? ' active':'');
+    chip.innerHTML = m.name + (m.unit==='und' ? '<span class="badge">(unidades)</span>' : '');
+    chip.onclick = ()=>{ state.selectedMaterial = m.id; renderMaterialGrid(); updatePreview(); };
+    grid.appendChild(chip);
+  });
+}
+
+function currentMaterial(){ return MATERIALS.find(m=>m.id===state.selectedMaterial); }
+
+function updatePreview(){
+  const w = parseFloat(document.getElementById('weightInput').value);
+  const preview = document.getElementById('netPreview');
+  const btn = document.getElementById('btnAdd');
+  if(!w || w<=0){ preview.textContent=''; btn.disabled = true; return; }
+  const net = w * (1 - state.discountPct/100);
+  const mat = currentMaterial();
+  preview.innerHTML = `Neto a registrar: <strong>${net.toFixed(2)} ${mat.unit}</strong>` + (state.discountPct>0 ? ` (descuento del ${state.discountPct}% aplicado)` : '');
+  btn.disabled = false;
+}
+
+async function refreshDay(){
+  state.entries = await dbGetByDate(state.selectedDate);
+  renderTotals();
+  renderScale();
+}
+
+function aggregateByMaterial(){
+  const map = {};
+  state.entries.forEach(e=>{
+    if(!map[e.materialId]) map[e.materialId] = {net:0, count:0};
+    map[e.materialId].net += e.net;
+    map[e.materialId].count += 1;
+  });
+  return map;
+}
+
+function renderScale(){
+  const map = aggregateByMaterial();
+  let total = 0, nMats = 0, nWeighings = state.entries.length;
+  Object.keys(map).forEach(k=>{
+    // only sum kg materials into the headline total; unit-based (und) tracked separately but still shown in table
+    const mat = MATERIALS.find(m=>m.id===k);
+    if(mat.unit==='kg'){ total += map[k].net; }
+    nMats++;
+  });
+  document.getElementById('dayTotal').textContent = total.toFixed(1);
+  document.getElementById('daySub').textContent = `${nMats} material(es) · ${nWeighings} pesada(s)`;
+}
+
+function renderTotals(){
+  const map = aggregateByMaterial();
+  const tbody = document.getElementById('totalsBody');
+  tbody.innerHTML = '';
+  const keys = Object.keys(map);
+  document.getElementById('emptyHint').style.display = keys.length ? 'none' : 'block';
+  keys.sort((a,b)=>{
+    const ma = MATERIALS.find(m=>m.id===a).name, mb = MATERIALS.find(m=>m.id===b).name;
+    return ma.localeCompare(mb);
+  }).forEach(k=>{
+    const mat = MATERIALS.find(m=>m.id===k);
+    const row = map[k];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${mat.name}${mat.unit==='und'?' <span style="color:var(--slate);font-size:10.5px;">(und)</span>':''}</td>
+      <td class="num">${row.count}</td>
+      <td class="num">${row.net.toFixed(2)} ${mat.unit}</td>
+      <td><span class="del-x" data-mat="${k}">detalle</span></td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('.del-x').forEach(el=>{
+    el.onclick = ()=> openDetailModal(el.dataset.mat);
+  });
+}
+
+/* ---------------- Detalle / edición de pesadas individuales ---------------- */
+function openDetailModal(matId){
+  const mat = MATERIALS.find(m=>m.id===matId);
+  document.getElementById('detailTitle').textContent = `Detalle · ${mat.name}`;
+  renderDetailList(matId);
+  document.getElementById('detailModalBg').classList.add('show');
+}
+document.getElementById('closeDetail').onclick = ()=>document.getElementById('detailModalBg').classList.remove('show');
+
+function renderDetailList(matId){
+  const mat = MATERIALS.find(m=>m.id===matId);
+  const list = document.getElementById('detailList');
+  const items = state.entries.filter(e=>e.materialId===matId).sort((a,b)=>a.ts-b.ts);
+  list.innerHTML = '';
+  if(items.length===0){
+    list.innerHTML = '<div class="empty-hint">No quedan pesadas de este material.</div>';
+    document.getElementById('detailModalBg').classList.remove('show');
+    return;
+  }
+  items.forEach((e,i)=>{
+    const row = document.createElement('div');
+    row.className = 'entry-row';
+    row.id = 'entry_' + e.id;
+    row.innerHTML = `<div class="einfo">#${i+1} · ${e.raw} ${mat.unit} ${e.discountPct>0?`(-${e.discountPct}%)`:''} → <strong>${e.net.toFixed(2)} ${mat.unit}</strong></div>
+      <div class="eactions"><span class="edit" data-id="${e.id}">editar</span><span class="del" data-id="${e.id}">borrar</span></div>`;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('.eactions .del').forEach(el=>{
+    el.onclick = async ()=>{
+      if(!confirm('¿Borrar esta pesada?')) return;
+      await dbDelete('entries', el.dataset.id);
+      await refreshDay();
+      renderDetailList(matId);
+      showToast('Pesada eliminada');
+    };
+  });
+  list.querySelectorAll('.eactions .edit').forEach(el=>{
+    el.onclick = ()=> startEditEntry(el.dataset.id, matId);
+  });
+}
+
+function startEditEntry(entryId, matId){
+  const e = state.entries.find(x=>x.id===entryId);
+  const mat = MATERIALS.find(m=>m.id===matId);
+  const row = document.getElementById('entry_' + entryId);
+  row.outerHTML = `<div class="entry-edit" id="entry_${entryId}">
+    <input type="number" id="editRaw_${entryId}" value="${e.raw}" step="0.1" min="0">
+    <span style="font-size:12px;color:var(--slate);">${mat.unit} ·</span>
+    <input type="number" id="editPct_${entryId}" value="${e.discountPct}" step="1" min="0" max="100">
+    <span style="font-size:12px;color:var(--slate);">%</span>
+    <button type="button" class="save" id="saveEdit_${entryId}">Guardar</button>
+    <button type="button" class="cancel" id="cancelEdit_${entryId}">Cancelar</button>
+  </div>`;
+  document.getElementById('saveEdit_'+entryId).onclick = async ()=>{
+    const newRaw = parseFloat(document.getElementById('editRaw_'+entryId).value) || 0;
+    const newPct = parseFloat(document.getElementById('editPct_'+entryId).value) || 0;
+    e.raw = newRaw;
+    e.discountPct = newPct;
+    e.net = newRaw * (1 - newPct/100);
+    await dbAdd('entries', e);
+    await refreshDay();
+    renderDetailList(matId);
+    showToast('Pesada actualizada');
+  };
+  document.getElementById('cancelEdit_'+entryId).onclick = ()=> renderDetailList(matId);
+}
+
+/* ---------------- Eventos ---------------- */
+document.getElementById('weightInput').addEventListener('input', updatePreview);
+
+document.getElementById('discountRow').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.disc-btn');
+  if(!btn) return;
+  document.querySelectorAll('.disc-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const customWrap = document.getElementById('customPctWrap');
+  if(btn.dataset.pct === 'custom'){
+    customWrap.classList.add('show');
+    state.discountPct = parseFloat(document.getElementById('customPct').value) || 0;
+  } else {
+    customWrap.classList.remove('show');
+    state.discountPct = parseFloat(btn.dataset.pct);
+  }
+  updatePreview();
+});
+document.getElementById('customPct').addEventListener('input', (e)=>{
+  state.discountPct = parseFloat(e.target.value) || 0;
+  updatePreview();
+});
+
+document.getElementById('btnAdd').addEventListener('click', async ()=>{
+  const w = parseFloat(document.getElementById('weightInput').value);
+  if(!w || w<=0) return;
+  const net = w * (1 - state.discountPct/100);
+  const entry = {
+    id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+    date: state.selectedDate,
+    materialId: state.selectedMaterial,
+    raw: w,
+    discountPct: state.discountPct,
+    net: net,
+    ts: Date.now()
+  };
+  await dbAdd('entries', entry);
+  document.getElementById('weightInput').value = '';
+  document.getElementById('netPreview').textContent = '';
+  document.getElementById('btnAdd').disabled = true;
+  await refreshDay();
+  showToast(`✓ ${currentMaterial().name}: +${net.toFixed(2)} ${currentMaterial().unit}`);
+});
+
+document.getElementById('dateInput').addEventListener('change', async (e)=>{
+  state.selectedDate = e.target.value;
+  await refreshDay();
+  await loadMeta();
+});
+
+/* ---------------- Meta (supervisor / recuperadores) por fecha ---------------- */
+async function loadMeta(){
+  const meta = await dbGet('meta', state.selectedDate);
+  document.getElementById('metaOperator').value = meta?.operator || '';
+  document.getElementById('metaOperatorCedula').value = meta?.operatorCedula || '';
+  renderRecuperadoresCheckList(meta?.recuperadorIds || []);
+}
+async function saveMeta(){
+  const checked = Array.from(document.querySelectorAll('#recuperadoresCheckList input:checked')).map(i=>i.value);
+  await dbAdd('meta', {
+    date: state.selectedDate,
+    operator: document.getElementById('metaOperator').value,
+    operatorCedula: document.getElementById('metaOperatorCedula').value,
+    recuperadorIds: checked
+  });
+}
+document.getElementById('metaOperator').addEventListener('blur', saveMeta);
+document.getElementById('metaOperatorCedula').addEventListener('blur', saveMeta);
+
+/* ---------------- Recuperadores: base de datos ---------------- */
+async function loadRecuperadores(){
+  state.recuperadores = await dbGetAll('recuperadores');
+}
+
+function renderRecuperadoresCheckList(checkedIds){
+  const wrap = document.getElementById('recuperadoresCheckList');
+  const emptyHint = document.getElementById('recuperadoresEmptyHint');
+  wrap.innerHTML = '';
+  emptyHint.style.display = state.recuperadores.length ? 'none' : 'block';
+  state.recuperadores.forEach(r=>{
+    const lbl = document.createElement('label');
+    lbl.className = 'rec-check';
+    lbl.innerHTML = `<input type="checkbox" value="${r.id}" ${checkedIds.includes(r.id)?'checked':''}>
+      <span><span class="rname">${r.name}</span><br><span class="rced">CC ${r.cedula || '—'}</span></span>`;
+    lbl.querySelector('input').addEventListener('change', saveMeta);
+    wrap.appendChild(lbl);
+  });
+}
+
+function renderRecuperadoresAdmin(){
+  const wrap = document.getElementById('recuperadoresAdminList');
+  wrap.innerHTML = state.recuperadores.length ? '' : '<div class="empty-hint">Aún no has agregado recuperadores.</div>';
+  state.recuperadores.forEach(r=>{
+    const row = document.createElement('div');
+    row.className = 'rec-row';
+    row.innerHTML = `<div><div class="rname">${r.name}</div><div class="rced">CC ${r.cedula || '—'}</div></div>
+      <div class="ractions"><span class="del" data-id="${r.id}">borrar</span></div>`;
+    row.querySelector('.del').onclick = async ()=>{
+      if(!confirm(`¿Borrar a ${r.name} de la base de datos?`)) return;
+      await dbDelete('recuperadores', r.id);
+      await loadRecuperadores();
+      renderRecuperadoresAdmin();
+      renderRecuperadoresCheckList(Array.from(document.querySelectorAll('#recuperadoresCheckList input:checked')).map(i=>i.value));
+      showToast('Recuperador eliminado');
+    };
+    wrap.appendChild(row);
+  });
+}
+
+document.getElementById('btnAddRec').onclick = async ()=>{
+  const name = document.getElementById('newRecName').value.trim();
+  const cedula = document.getElementById('newRecCedula').value.trim();
+  if(!name){ showToast('Escribe el nombre del recuperador'); return; }
+  await dbAdd('recuperadores', { id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), name, cedula });
+  document.getElementById('newRecName').value = '';
+  document.getElementById('newRecCedula').value = '';
+  await loadRecuperadores();
+  renderRecuperadoresAdmin();
+  showToast('Recuperador agregado');
+};
+
+/* ---------------- Toast ---------------- */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ---------------- Historial ---------------- */
+document.getElementById('btnHistory').onclick = async ()=>{
+  const all = await dbGetAll('entries');
+  const byDate = {};
+  all.forEach(e=>{
+    if(!byDate[e.date]) byDate[e.date] = {net:0, n:0};
+    const mat = MATERIALS.find(m=>m.id===e.materialId);
+    if(mat.unit==='kg') byDate[e.date].net += e.net;
+    byDate[e.date].n++;
+  });
+  const dates = Object.keys(byDate).sort().reverse();
+  const list = document.getElementById('historyList');
+  list.innerHTML = dates.length ? '' : '<div class="empty-hint">Todavía no hay fechas registradas.</div>';
+  dates.forEach(d=>{
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `<div><div class="d">${formatDate(d)}</div><div class="n">${byDate[d].n} pesada(s)</div></div><div class="t">${byDate[d].net.toFixed(1)} kg</div>`;
+    item.onclick = async ()=>{
+      state.selectedDate = d;
+      document.getElementById('dateInput').value = d;
+      await refreshDay();
+      await loadMeta();
+      document.getElementById('historyModalBg').classList.remove('show');
+    };
+    list.appendChild(item);
+  });
+  document.getElementById('historyModalBg').classList.add('show');
+};
+document.getElementById('closeHistory').onclick = ()=>document.getElementById('historyModalBg').classList.remove('show');
+
+function formatDate(d){
+  const [y,m,day] = d.split('-');
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${day} ${meses[parseInt(m)-1]} ${y}`;
+}
+
+/* ---------------- Ajustes ---------------- */
+document.getElementById('btnSettings').onclick = async ()=>{
+  document.getElementById('setCompany').value = state.settings.company || '';
+  document.getElementById('setFirmaEco').value = state.settings.firmaEco || '';
+  document.getElementById('setFirmaBio').value = state.settings.firmaBio || '';
+  document.getElementById('setWebhook').value = state.settings.webhook || '';
+  document.getElementById('setBrandColor').value = state.settings.brandColor || '#2f6b3a';
+  const logoPrev = document.getElementById('logoPreview');
+  if(state.settings.logo){ logoPrev.src = state.settings.logo; logoPrev.style.display = 'block'; }
+  else { logoPrev.style.display = 'none'; }
+  renderRecuperadoresAdmin();
+  document.getElementById('settingsModalBg').classList.add('show');
+};
+document.getElementById('closeSettings').onclick = ()=>document.getElementById('settingsModalBg').classList.remove('show');
+const TAB_IDS = { general:'tabGeneral', recuperadores:'tabRecuperadores', marca:'tabMarca', sync:'tabSync' };
+document.querySelectorAll('.tab-btn').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    Object.keys(TAB_IDS).forEach(k=>{
+      document.getElementById(TAB_IDS[k]).style.display = (k===b.dataset.tab) ? 'block':'none';
+    });
+  };
+});
+document.getElementById('setLogoFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    state.settings.logo = reader.result;
+    const logoPrev = document.getElementById('logoPreview');
+    logoPrev.src = reader.result;
+    logoPrev.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('btnSaveSettings').onclick = async ()=>{
+  state.settings = {
+    company: document.getElementById('setCompany').value,
+    firmaEco: document.getElementById('setFirmaEco').value,
+    firmaBio: document.getElementById('setFirmaBio').value,
+    webhook: document.getElementById('setWebhook').value,
+    brandColor: document.getElementById('setBrandColor').value,
+    logo: state.settings.logo || ''
+  };
+  await dbAdd('settings', {key:'main', value: state.settings});
+  document.getElementById('settingsModalBg').classList.remove('show');
+  showToast('Ajustes guardados');
+};
+
+/* ---------------- Generar PDF (recibo) ---------------- */
+function hexToRgb(hex){
+  const h = (hex||'#2f6b3a').replace('#','');
+  const bigint = parseInt(h.length===3 ? h.split('').map(c=>c+c).join('') : h, 16);
+  return [(bigint>>16)&255, (bigint>>8)&255, bigint&255];
+}
+
+document.getElementById('btnPdf').onclick = async ()=>{
+  if(state.entries.length===0){ showToast('No hay pesadas para esta fecha'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a5'});
+  const map = aggregateByMaterial();
+  const meta = await dbGet('meta', state.selectedDate);
+  const [br,bg,bb] = hexToRgb(state.settings.brandColor);
+  const recNames = (meta?.recuperadorIds || [])
+    .map(id => state.recuperadores.find(r=>r.id===id))
+    .filter(Boolean);
+
+  // Banner de marca
+  doc.setFillColor(br,bg,bb);
+  doc.rect(0, 0, 148, 22, 'F');
+
+  let logoW = 0;
+  if(state.settings.logo){
+    try{
+      const fmt = state.settings.logo.includes('image/png') ? 'PNG' : 'JPEG';
+      doc.addImage(state.settings.logo, fmt, 10, 4, 20, 14, undefined, 'FAST');
+      logoW = 24;
+    }catch(err){ /* logo inválido, se omite */ }
+  }
+
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold'); doc.setFontSize(12.5);
+  doc.text(state.settings.company || 'Bioagrícola del Llano S.A. BIC', 10 + logoW, 11);
+  doc.setFontSize(9); doc.setFont('helvetica','normal');
+  doc.text('Recibo de control diario de residuos recuperados', 10 + logoW, 17);
+
+  doc.setTextColor(30,30,30);
+  let y = 30;
+  doc.setFontSize(10);
+  doc.text(`Fecha: ${formatDate(state.selectedDate)}`, 10, y); y+=5;
+  doc.text(`Supervisor: ${meta?.operator || '—'}`, 10, y); y+=5;
+  doc.text(`Cédula supervisor: ${meta?.operatorCedula || '—'}`, 10, y); y+=5;
+  const recLine = recNames.length ? recNames.map(r=>`${r.name} (CC ${r.cedula||'—'})`).join(', ') : '—';
+  const recLines = doc.splitTextToSize(`Recuperadores: ${recLine}`, 128);
+  doc.text(recLines, 10, y); y += 5*recLines.length + 3;
+
+  doc.setDrawColor(180); doc.line(10, y, 138, y); y+=6;
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text('Material', 10, y); doc.text('Pesadas', 90, y); doc.text('Peso neto', 115, y);
+  y+=2; doc.line(10,y,138,y); y+=5;
+  doc.setFont('helvetica','normal');
+
+  let totalKg = 0;
+  Object.keys(map).sort((a,b)=>{
+    const ma = MATERIALS.find(m=>m.id===a).name, mb = MATERIALS.find(m=>m.id===b).name;
+    return ma.localeCompare(mb);
+  }).forEach(k=>{
+    const mat = MATERIALS.find(m=>m.id===k);
+    const row = map[k];
+    if(mat.unit==='kg') totalKg += row.net;
+    doc.text(mat.name, 10, y);
+    doc.text(String(row.count), 92, y);
+    doc.text(`${row.net.toFixed(2)} ${mat.unit}`, 115, y);
+    y+=6;
+    if(y > 190){ doc.addPage(); y = 16; }
+  });
+
+  y+=2; doc.setDrawColor(br,bg,bb); doc.setLineWidth(0.6); doc.line(10,y,138,y); doc.setLineWidth(0.2); y+=7;
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(br,bg,bb);
+  doc.text('TOTAL DEL DÍA', 10, y); doc.text(`${totalKg.toFixed(2)} kg`, 115, y);
+  doc.setTextColor(30,30,30);
+  y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('_____________________________', 10, y); y+=5;
+  doc.text(`Firma ECO: ${state.settings.firmaEco || ''}`, 10, y); y+=10;
+  doc.text('_____________________________', 10, y); y+=5;
+  doc.text(`Firma BIO: ${state.settings.firmaBio || ''}`, 10, y);
+
+  doc.save(`recibo_pesajes_${state.selectedDate}.pdf`);
+  showToast('Recibo PDF generado');
+};
+
+/* ---------------- Exportar Excel/CSV ---------------- */
+document.getElementById('btnExcel').onclick = async ()=>{
+  const all = await dbGetAll('entries');
+  if(all.length===0){ showToast('No hay datos para exportar'); return; }
+  const rows = all.map(e=>{
+    const mat = MATERIALS.find(m=>m.id===e.materialId);
+    return {
+      Fecha: e.date,
+      Material: mat.name,
+      Unidad: mat.unit,
+      'Peso registrado': e.raw,
+      'Descuento %': e.discountPct,
+      'Peso neto': Number(e.net.toFixed(2))
+    };
+  }).sort((a,b)=> a.Fecha.localeCompare(b.Fecha));
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'Pesajes');
+
+  // hoja resumen por fecha+material
+  const map = {};
+  all.forEach(e=>{
+    const mat = MATERIALS.find(m=>m.id===e.materialId);
+    const key = e.date + '|' + mat.name;
+    if(!map[key]) map[key] = {Fecha:e.date, Material:mat.name, Unidad:mat.unit, 'Pesadas':0, 'Peso neto':0};
+    map[key]['Pesadas']++;
+    map[key]['Peso neto'] += e.net;
+  });
+  const resumen = Object.values(map).map(r=>({...r, 'Peso neto': Number(r['Peso neto'].toFixed(2))}))
+    .sort((a,b)=> a.Fecha.localeCompare(b.Fecha));
+  const ws2 = XLSX.utils.json_to_sheet(resumen);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Resumen por fecha');
+
+  XLSX.writeFile(wb, `pesajes_export_${todayStr()}.xlsx`);
+  showToast('Excel exportado');
+};
+
+/* ---------------- Sincronizar a Google Sheets ---------------- */
+document.getElementById('btnSync').onclick = async ()=>{
+  if(!state.settings.webhook){
+    showToast('Configura la URL en Ajustes → Sincronización');
+    return;
+  }
+  if(state.entries.length===0){ showToast('No hay pesadas para esta fecha'); return; }
+  if(!navigator.onLine){ showToast('Sin conexión. Intenta cuando tengas internet.'); return; }
+
+  const map = aggregateByMaterial();
+  const meta = await dbGet('meta', state.selectedDate);
+  const recNames = (meta?.recuperadorIds || [])
+    .map(id => state.recuperadores.find(r=>r.id===id))
+    .filter(Boolean)
+    .map(r => `${r.name} (CC ${r.cedula||'—'})`)
+    .join(', ');
+  const payload = {
+    date: state.selectedDate,
+    operator: meta?.operator || '',
+    operatorCedula: meta?.operatorCedula || '',
+    recuperadores: recNames,
+    company: state.settings.company || '',
+    materials: Object.keys(map).map(k=>{
+      const mat = MATERIALS.find(m=>m.id===k);
+      return { material: mat.name, unit: mat.unit, count: map[k].count, net: Number(map[k].net.toFixed(2)) };
+    })
+  };
+  try{
+    showToast('Enviando...');
+    await fetch(state.settings.webhook, {
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'text/plain'},
+      body: JSON.stringify(payload)
+    });
+    showToast('✓ Enviado a Google Sheets');
+  }catch(err){
+    showToast('Error al enviar. Verifica la URL o tu conexión.');
+  }
+};
+
+/* ---------------- Online/offline status ---------------- */
+function updateOnlineStatus(){
+  document.getElementById('statusDot').classList.toggle('off', !navigator.onLine);
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+/* ---------------- Init ---------------- */
+async function init(){
+  await openDB();
+  document.getElementById('dateInput').value = state.selectedDate;
+  renderMaterialGrid();
+  const savedSettings = await dbGet('settings','main');
+  if(savedSettings) state.settings = Object.assign({}, state.settings, savedSettings.value);
+  await loadRecuperadores();
+  await refreshDay();
+  await loadMeta();
+  updateOnlineStatus();
+
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  }
+}
+init();
+</script>
+</body>
+</html>
